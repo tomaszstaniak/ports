@@ -2222,7 +2222,7 @@ diff -ruN amiberry-lite-5.9.3/src/main.cpp amiberry-lite-5.9.3.aros/src/main.cpp
  				{
  					write_log("WHDLoad... %s\n", txt);
  					add_file_to_mru_list(lstMRUWhdloadList, std::string(txt));
-@@ -1398,6 +1412,24 @@
+@@ -1398,6 +1412,26 @@
  	else if (restart_program == 3)
  		no_gui = false;
  	restart_program = 0;
@@ -2235,8 +2235,10 @@ diff -ruN amiberry-lite-5.9.3/src/main.cpp amiberry-lite-5.9.3.aros/src/main.cpp
 +	}
 +	if (whdload_rom_missing) {
 +		aros_message ("Amiberry",
-+			"This game needs an A1200 with Kickstart 3.x.\n"
-+			"Put a Kickstart 3.1 (A1200) ROM in DEVS:Kickstarts.",
++			"No Kickstart ROM for this game was found.\n"
++			"Put a Kickstart 3.1 (A1200) ROM in DEVS:Kickstarts.\n"
++			"Games that need no original Kickstart also run on the\n"
++			"AROS ROM: aros-rom.bin and aros-ext.bin in DEVS:Kickstarts.",
 +			"OK", nullptr);
 +		return 1;
 +	}
@@ -2247,7 +2249,7 @@ diff -ruN amiberry-lite-5.9.3/src/main.cpp amiberry-lite-5.9.3.aros/src/main.cpp
  	if (! no_gui) {
  		const auto err = gui_init ();
  		copy_prefs(&changed_prefs, &currprefs);
-@@ -1498,7 +1530,12 @@
+@@ -1498,7 +1532,12 @@
  		leave_program ();
  		quit_program = 0;
  	}
@@ -4689,7 +4691,7 @@ diff -ruN amiberry-lite-5.9.3/src/osdep/amiberry_whdbooter.cpp amiberry-lite-5.9
  		}
  	}
  #if DEBUG
-@@ -1367,15 +1473,27 @@
+@@ -1367,15 +1473,40 @@
  	prefs->start_gui = false;
  
  	// DO CHECKS FOR AGA / CD32
@@ -4712,14 +4714,27 @@ diff -ruN amiberry-lite-5.9.3/src/osdep/amiberry_whdbooter.cpp amiberry-lite-5.9
 +#ifdef __AROS__
 +		// Without it the last ROM tried (KS 2.05) stays and WHDLoad quits silently
 +		if (!built_in_prefs(prefs, 4, A1200_CONFIG, 0, 0))
-+			whdload_rom_missing = true;
++		{
++			// No A1200 Kickstart: the free AROS ROM runs the many slaves
++			// that bring no Kickstart of their own
++			const std::string rom_dir = get_rom_path();
++			if (my_existsfile2((rom_dir + "aros-rom.bin").c_str())
++				&& my_existsfile2((rom_dir + "aros-ext.bin").c_str()))
++			{
++				write_log("WHDBooter - Host: no A1200 ROM, using the AROS ROM\n");
++				_tcscpy(prefs->romfile, _T(":AROS"));
++				prefs->romextfile[0] = 0;
++			}
++			else
++				whdload_rom_missing = true;
++		}
 +#else
  		built_in_prefs(prefs, 4, A1200_CONFIG, 0, 0);
 +#endif
  		// set 8MB Fast RAM
  		prefs->fastmem[0].size = 0x800000;
  		_tcscpy(prefs->description, _T("AutoBoot Configuration [WHDLoad] [AGA]"));
-@@ -1388,6 +1506,7 @@
+@@ -1388,6 +1519,7 @@
  		_tcscpy(prefs->description, _T("AutoBoot Configuration [WHDLoad]"));
  	}
  
@@ -4727,7 +4742,7 @@ diff -ruN amiberry-lite-5.9.3/src/osdep/amiberry_whdbooter.cpp amiberry-lite-5.9
  	if (is_mt32)
  	{
  		// Check if we have the MT32 ROMs
-@@ -1403,10 +1522,11 @@
+@@ -1403,10 +1535,11 @@
  			_tcscpy(prefs->midioutdev, mt32_available ? "Munt MT-32" : "Munt CM-32L");
  		}
  	}
@@ -4740,7 +4755,7 @@ diff -ruN amiberry-lite-5.9.3/src/osdep/amiberry_whdbooter.cpp amiberry-lite-5.9
  
  	// APPLY THE SETTINGS FOR MOUSE/JOYSTICK ETC
  	write_log("WHDBooter - Host: setting up controllers\n");
-@@ -1417,5 +1537,10 @@
+@@ -1417,5 +1550,10 @@
  	write_log("WHDBooter - Host: setting up game compatibility settings\n");
  	set_compatibility_settings(prefs, game_detail, a600_available, is_aga || is_cd32);
  
